@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Admissions — Login</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 50%, #e4e9f2 100%);
+            color: #1d1d1f;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* ---- Toast Container ---- */
+        #toastContainer {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+        .toast {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            background: rgba(255,255,255,0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.6);
+            border-radius: 14px;
+            padding: 14px 18px;
+            width: 360px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04);
+            transform: translateX(120%);
+            opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+            pointer-events: auto;
+        }
+        .toast.show {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        .toast.hiding {
+            transform: translateX(120%);
+            opacity: 0;
+        }
+        .toast-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 2px;
+        }
+        .toast.success .toast-icon { background: #e8f7e9; }
+        .toast.success .toast-icon svg { stroke: #34a853; }
+        .toast.error .toast-icon { background: #fde8e8; }
+        .toast.error .toast-icon svg { stroke: #ea4335; }
+        .toast.info .toast-icon { background: #e8f0fe; }
+        .toast.info .toast-icon svg { stroke: #1a73e8; }
+        .toast-body { flex: 1; }
+        .toast-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1d1d1f;
+            margin-bottom: 2px;
+        }
+        .toast-message {
+            font-size: 0.8rem;
+            color: #6b7280;
+            line-height: 1.4;
+        }
+        .toast-close {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 2px;
+            color: #9ca3af;
+            flex-shrink: 0;
+        }
+        .toast-close:hover { color: #6b7280; }
+
+        /* ---- Top User Bar ---- */
+        .user-bar {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            padding: 0 32px;
+            height: 56px;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255,255,255,0.72);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0,0,0,0.06);
+        }
+        .user-bar.visible { display: flex; }
+        .user-bar .user-info {
+            font-size: 0.9rem;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .user-bar .user-info strong {
+            color: #1d1d1f;
+            font-weight: 600;
+        }
+        .user-bar-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .nav-link {
+            color: #0071e3;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+        .nav-link:hover { color: #005bb5; }
+        .logout-btn {
+            padding: 6px 16px;
+            border-radius: 20px;
+            border: 1px solid #d1d5db;
+            background: rgba(255,255,255,0.8);
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #374151;
+            transition: all 0.2s;
+        }
+        .logout-btn:hover {
+            background: #f3f4f6;
+            border-color: #b0b5bd;
+        }
+
+        /* ---- Main Card ---- */
+        .card {
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 20px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.03);
+            border: 1px solid rgba(255,255,255,0.5);
+            max-width: 460px;
+            width: 100%;
+            padding: 44px 40px 40px;
+            transition: transform 0.3s ease;
+        }
+
+        /* ---- Branding ---- */
+        .brand {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+        .brand-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 16px;
+            background: linear-gradient(135deg, #0071e3 0%, #005bb5 100%);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0,113,227,0.3);
+        }
+        .brand h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #1d1d1f;
+            margin-bottom: 6px;
+        }
+        .brand p {
+            font-size: 0.9rem;
+            color: #6b7280;
+            font-weight: 400;
+        }
+
+        /* ---- Tabs ---- */
+        .tabs {
+            display: flex;
+            background: #f5f5f7;
+            border-radius: 12px;
+            padding: 3px;
+            margin-bottom: 28px;
+        }
+        .tab {
+            flex: 1;
+            text-align: center;
+            padding: 9px 16px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            color: #6b7280;
+            border-radius: 10px;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .tab.active {
+            background: #fff;
+            color: #1d1d1f;
+            font-weight: 600;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        .tab:hover:not(.active) { color: #374151; }
+
+        /* ---- Role Selector ---- */
+        .role-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 28px;
+        }
+        .role-card {
+            flex: 1;
+            border: 1.5px solid transparent;
+            border-radius: 14px;
+            padding: 20px 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            background: #f5f5f7;
+        }
+        .role-card:hover {
+            border-color: #c7d2e0;
+            background: #fff;
+            transform: translateY(-1px);
+        }
+        .role-card.selected {
+            border-color: #0071e3;
+            background: #fff;
+            box-shadow: 0 2px 12px rgba(0,113,227,0.1);
+            transform: translateY(-1px);
+        }
+        .role-card .role-icon {
+            width: 40px;
+            height: 40px;
+            margin: 0 auto 8px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            background: #e8f0fe;
+        }
+        .role-card.selected .role-icon {
+            background: #e3eeff;
+        }
+        .role-card .role-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #1d1d1f;
+        }
+        .role-card .role-desc {
+            font-size: 0.75rem;
+            color: #6b7280;
+            margin-top: 3px;
+            line-height: 1.3;
+        }
+
+        /* ---- Forms ---- */
+        .view {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .view.active {
+            display: block;
+            opacity: 1;
+        }
+
+        .field-group {
+            margin-bottom: 18px;
+        }
+        .field-group label {
+            display: block;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 7px;
+            letter-spacing: 0.01em;
+        }
+        .field-group input,
+        .field-group select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 0.92rem;
+            color: #1d1d1f;
+            outline: none;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            background: #fff;
+            font-family: inherit;
+        }
+        .field-group input::placeholder { color: #b0b5bd; }
+        .field-group input:focus,
+        .field-group select:focus {
+            border-color: #0071e3;
+            box-shadow: 0 0 0 3.5px rgba(0,113,227,0.1);
+        }
+        .field-group input.error {
+            border-color: #ea4335;
+            box-shadow: 0 0 0 3.5px rgba(234,67,53,0.08);
+        }
+        .field-group .error-text {
+            font-size: 0.78rem;
+            color: #ea4335;
+            margin-top: 5px;
+            min-height: 16px;
+        }
+
+        .password-hint {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            margin-top: 4px;
+        }
+
+        /* ---- Buttons ---- */
+        .btn {
+            width: 100%;
+            padding: 13px;
+            border-radius: 12px;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            margin-top: 6px;
+            font-family: inherit;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #0071e3 0%, #005bb5 100%);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(0,113,227,0.25);
+        }
+        .btn-primary:hover {
+            box-shadow: 0 4px 16px rgba(0,113,227,0.35);
+            transform: translateY(-1px);
+        }
+        .btn-primary:active {
+            transform: translateY(0);
+            box-shadow: 0 1px 4px rgba(0,113,227,0.2);
+        }
+        .btn-primary:disabled {
+            background: #c7d2e0;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn.loading {
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        .btn.loading::after {
+            content: '';
+            display: inline-block;
+            width: 15px;
+            height: 15px;
+            border: 2.5px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ---- Links ---- */
+        .link {
+            color: #0071e3;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .link:hover { color: #005bb5; }
+        .center-link {
+            text-align: center;
+            margin-top: 16px;
+        }
+
+        /* ---- Token Display ---- */
+        .token-display {
+            background: #f5f5f7;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-family: 'SF Mono', 'Menlo', 'Monaco', monospace;
+            font-size: 0.78rem;
+            word-break: break-all;
+            margin-top: 14px;
+            color: #374151;
+            line-height: 1.5;
+        }
+
+        /* ---- Success View ---- */
+        .success-icon-wrap {
+            width: 72px;
+            height: 72px;
+            background: linear-gradient(135deg, #e8f7e9 0%, #d4edda 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            box-shadow: 0 4px 16px rgba(52,168,83,0.15);
+        }
+
+        /* ---- View transitions ---- */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .view.animate-in {
+            animation: fadeSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* ---- Responsive ---- */
+        @media (max-width: 500px) {
+            .card { padding: 32px 24px 28px; }
+            .brand h1 { font-size: 1.35rem; }
+            #toastContainer { right: 12px; left: 12px; }
+            .toast { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Toast Container -->
+<div id="toastContainer"></div>
+
+<!-- User Bar -->
+<div class="user-bar" id="userBar">
+    <div class="user-info">
+        <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#0071e3,#005bb5);display:flex;align-items:center;justify-content:center;color:#fff;font-size:0.75rem;font-weight:600;" id="userAvatar">A</div>
+        Welcome, <strong id="userName"></strong>
+    </div>
+    <div class="user-bar-actions">
+        <a href="/applicants/dashboard" class="nav-link" id="dashboardLink">Dashboard</a>
+        <button class="logout-btn" onclick="logout()">Log Out</button>
+    </div>
+</div>
+
+<div class="card">
+    <!-- Branding -->
+    <div class="brand">
+        <div class="brand-icon">
+            <svg width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+        </div>
+        <h1 id="pageTitle">Welcome Back</h1>
+        <p id="pageSubtitle">Sign in to access your account</p>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs" id="tabs">
+        <button class="tab active" data-view="login">Login</button>
+        <button class="tab" data-view="register">Register</button>
+    </div>
+
+    <!-- ROLE SELECTOR -->
+    <div class="role-selector" id="roleSelector">
+        <div class="role-card selected" data-role="applicant" onclick="selectRole('applicant')">
+            <div class="role-icon">
+                <svg width="20" height="20" fill="none" stroke="#0071e3" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 4h16v16H4z" rx="3"/><path d="M8 16v-4c0-2.2 1.8-4 4-4s4 1.8 4 4v4"/></svg>
+            </div>
+            <div class="role-name">Applicant</div>
+            <div class="role-desc">Applying to university</div>
+        </div>
+        <div class="role-card" data-role="staff" onclick="selectRole('staff')">
+            <div class="role-icon">
+                <svg width="20" height="20" fill="none" stroke="#0071e3" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 12 0v1"/></svg>
+            </div>
+            <div class="role-name">Staff</div>
+            <div class="role-desc">University staff member</div>
+        </div>
+    </div>
+
+    <!-- LOGIN VIEW -->
+    <div class="view active" id="loginView">
+        <form onsubmit="handleLogin(event)">
+            <div class="field-group">
+                <label>Email Address</label>
+                <input type="email" id="loginEmail" placeholder="you@university.edu">
+                <div class="error-text" id="loginEmailError"></div>
+            </div>
+            <div class="field-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" placeholder="Enter your password">
+                <div class="error-text" id="loginPasswordError"></div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="loginBtn">Sign In</button>
+            <div class="center-link">
+                <a class="link" onclick="showView('reset')">Forgot your password?</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- REGISTER VIEW -->
+    <div class="view" id="registerView">
+        <form onsubmit="handleRegister(event)">
+            <div class="field-group">
+                <label>Full Name</label>
+                <input type="text" id="regName" placeholder="e.g. Ahmed Khan">
+                <div class="error-text" id="regNameError"></div>
+            </div>
+            <div class="field-group">
+                <label>Email Address</label>
+                <input type="email" id="regEmail" placeholder="you@university.edu">
+                <div class="error-text" id="regEmailError"></div>
+            </div>
+            <div class="field-group">
+                <label>Password</label>
+                <input type="password" id="regPassword" placeholder="Create a password">
+                <div class="password-hint">8+ characters with uppercase, lowercase, and a digit</div>
+                <div class="error-text" id="regPasswordError"></div>
+            </div>
+            <div class="field-group">
+                <label>Confirm Password</label>
+                <input type="password" id="regPasswordConfirm" placeholder="Re-enter password">
+                <div class="error-text" id="regPasswordConfirmError"></div>
+            </div>
+            <div class="field-group">
+                <label>Phone <span style="color:#9ca3af;font-weight:400;">(optional)</span></label>
+                <input type="tel" id="regPhone" placeholder="e.g. 03001234567">
+            </div>
+            <button type="submit" class="btn btn-primary" id="registerBtn">Create Account</button>
+        </form>
+    </div>
+
+    <!-- PASSWORD RESET REQUEST -->
+    <div class="view" id="resetView">
+        <p style="font-size:0.88rem;color:#6b7280;margin-bottom:22px;line-height:1.5;">Enter the email address associated with your account and we'll generate a password reset token.</p>
+        <form onsubmit="handleResetRequest(event)">
+            <div class="field-group">
+                <label>Email Address</label>
+                <input type="email" id="resetEmail" placeholder="you@university.edu">
+                <div class="error-text" id="resetEmailError"></div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="resetBtn">Generate Reset Token</button>
+            <div class="center-link">
+                <a class="link" onclick="showView('login')">Back to login</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- PASSWORD RESET CONFIRM -->
+    <div class="view" id="resetConfirmView">
+        <p style="font-size:0.88rem;color:#6b7280;margin-bottom:22px;line-height:1.5;">Paste the reset token and choose a new password for your account.</p>
+        <form onsubmit="handleResetConfirm(event)">
+            <div class="field-group">
+                <label>Reset Token</label>
+                <input type="text" id="resetToken" placeholder="Paste your reset token here">
+                <div class="error-text" id="resetTokenError"></div>
+            </div>
+            <div class="field-group">
+                <label>New Password</label>
+                <input type="password" id="newPassword" placeholder="Create a new password">
+                <div class="password-hint">8+ characters with uppercase, lowercase, and a digit</div>
+                <div class="error-text" id="newPasswordError"></div>
+            </div>
+            <div class="field-group">
+                <label>Confirm New Password</label>
+                <input type="password" id="newPasswordConfirm" placeholder="Re-enter new password">
+                <div class="error-text" id="newPasswordConfirmError"></div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="resetConfirmBtn">Reset Password</button>
+        </form>
+    </div>
+
+    <!-- SUCCESS VIEW -->
+    <div class="view" id="successView">
+        <div class="success-icon-wrap">
+            <svg width="32" height="32" fill="none" stroke="#34a853" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+        <h2 style="font-size:1.15rem;font-weight:600;margin-bottom:8px;text-align:center;color:#1d1d1f;" id="successTitle">Success!</h2>
+        <p style="color:#6b7280;font-size:0.88rem;text-align:center;line-height:1.5;" id="successMessage"></p>
+        <div class="center-link" style="margin-top:20px;">
+            <a class="link" onclick="showView('login')">Return to login</a>
+        </div>
+    </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let selectedRole = "applicant";
+let resetToken = null;
+
+/* ============================================================
+   TOAST NOTIFICATION SYSTEM
+   ============================================================ */
+function showToast(message, type = 'info', title = '') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+
+    const icons = {
+        success: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
+        error: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+        info: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>'
+    };
+
+    const defaultTitles = {
+        success: 'Success',
+        error: 'Error',
+        info: 'Info'
+    };
+
+    const toastTitle = title || defaultTitles[type];
+
+    toast.innerHTML = `
+        <div class="toast-icon">${icons[type]}</div>
+        <div class="toast-body">
+            <div class="toast-title">${toastTitle}</div>
+            <div class="toast-message">${message}</div>
+        </div>
+        <button class="toast-close" onclick="this.parentElement.remove()">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+    `;
+
+    container.appendChild(toast);
+
+    // Trigger show animation
+    requestAnimationFrame(() => {
+        toast.classList.add('show');
+    });
+
+    // Auto-dismiss
+    const autoDismiss = type === 'error' ? 5000 : 3000;
+    setTimeout(() => {
+        if (toast.parentElement) {
+            toast.classList.add('hiding');
+            setTimeout(() => toast.remove(), 400);
+        }
+    }, autoDismiss);
+}
+
+/* ============================================================
+   ROLE SELECTOR
+   ============================================================ */
+function selectRole(role) {
+    selectedRole = role;
+    document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+    document.querySelector(`.role-card[data-role="${role}"]`).classList.add('selected');
+}
+
+/* ============================================================
+   TAB SWITCHING
+   ============================================================ */
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        showView(tab.dataset.view);
+    });
+});
+
+/* ============================================================
+   VIEW SWITCHING
+   ============================================================ */
+function showView(name) {
+    document.querySelectorAll('.view').forEach(v => {
+        v.classList.remove('active');
+        v.classList.remove('animate-in');
+    });
+
+    const tabs = document.getElementById('tabs');
+    const roleSel = document.getElementById('roleSelector');
+    const title = document.getElementById('pageTitle');
+    const subtitle = document.getElementById('pageSubtitle');
+
+    // Clear errors in all views
+    document.querySelectorAll('input').forEach(i => i.classList.remove('error'));
+    document.querySelectorAll('.error-text').forEach(e => e.textContent = '');
+
+    switch(name) {
+        case 'login': {
+            const el = document.getElementById('loginView');
+            el.classList.add('active');
+            requestAnimationFrame(() => el.classList.add('animate-in'));
+            tabs.style.display = 'flex';
+            roleSel.style.display = 'flex';
+            tabs.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === 'login'));
+            title.textContent = 'Welcome Back';
+            subtitle.textContent = 'Sign in to access your account';
+            break;
+        }
+        case 'register': {
+            const el = document.getElementById('registerView');
+            el.classList.add('active');
+            requestAnimationFrame(() => el.classList.add('animate-in'));
+            tabs.style.display = 'flex';
+            roleSel.style.display = 'flex';
+            tabs.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === 'register'));
+            title.textContent = 'Create Account';
+            subtitle.textContent = 'Register to get started';
+            break;
+        }
+        case 'reset': {
+            const el = document.getElementById('resetView');
+            el.classList.add('active');
+            requestAnimationFrame(() => el.classList.add('animate-in'));
+            tabs.style.display = 'none';
+            roleSel.style.display = 'none';
+            title.textContent = 'Forgot Password';
+            subtitle.textContent = 'Reset your account password';
+            break;
+        }
+        case 'resetConfirm': {
+            const el = document.getElementById('resetConfirmView');
+            el.classList.add('active');
+            requestAnimationFrame(() => el.classList.add('animate-in'));
+            tabs.style.display = 'none';
+            roleSel.style.display = 'none';
+            title.textContent = 'Set New Password';
+            subtitle.textContent = 'Enter your token and choose a new password';
+            break;
+        }
+        case 'success': {
+            const el = document.getElementById('successView');
+            el.classList.add('active');
+            requestAnimationFrame(() => el.classList.add('animate-in'));
+            tabs.style.display = 'none';
+            roleSel.style.display = 'none';
+            break;
+        }
+    }
+}
+
+/* ============================================================
+   LOADING STATE
+   ============================================================ */
+function setLoading(btn, loading) {
+    btn.classList.toggle('loading', loading);
+}
+
+/* ============================================================
+   LOGIN
+   ============================================================ */
+async function handleLogin(e) {
+    e.preventDefault();
+    document.querySelectorAll('#loginView input').forEach(i => i.classList.remove('error'));
+    document.querySelectorAll('#loginView .error-text').forEach(e => e.textContent = '');
+
+    const btn = document.getElementById('loginBtn');
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+
+    setLoading(btn, true);
+    try {
+        const res = await fetch(`${API}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        const body = await res.json();
+
+        if (!res.ok) {
+            if (body.errors) {
+                body.errors.forEach(err => {
+                    const inputId = 'login' + err.field.charAt(0).toUpperCase() + err.field.slice(1);
+                    const el = document.getElementById(inputId);
+                    if (el) { el.classList.add('error'); el.nextElementSibling.textContent = err.message; }
+                });
+            } else {
+                showToast(body.detail || 'Login failed', 'error', 'Authentication Error');
+            }
+            return;
+        }
+
+        localStorage.setItem('token', body.access_token);
+        localStorage.setItem('role', body.role);
+        localStorage.setItem('userName', body.full_name);
+        localStorage.setItem('userEmail', body.email);
+
+        const roleLabel = body.role.charAt(0).toUpperCase() + body.role.slice(1);
+        showToast(`Welcome back, ${body.full_name}!`, 'success', `Signed in as ${roleLabel}`);
+
+        setTimeout(() => {
+            window.location.href = body.role === 'staff' ? '/staff/dashboard' : '/applicants/dashboard';
+        }, 800);
+    } catch (err) {
+        showToast('Could not reach the server. Please try again.', 'error', 'Network Error');
+    } finally {
+        setLoading(btn, false);
+    }
+}
+
+/* ============================================================
+   REGISTER
+   ============================================================ */
+async function handleRegister(e) {
+    e.preventDefault();
+    document.querySelectorAll('#registerView input').forEach(i => i.classList.remove('error'));
+    document.querySelectorAll('#registerView .error-text').forEach(e => e.textContent = '');
+
+    const btn = document.getElementById('registerBtn');
+    const name = document.getElementById('regName').value;
+    const email = document.getElementById('regEmail').value;
+    const password = document.getElementById('regPassword').value;
+    const confirm = document.getElementById('regPasswordConfirm').value;
+    const phone = document.getElementById('regPhone').value || null;
+
+    if (password !== confirm) {
+        document.getElementById('regPasswordConfirm').classList.add('error');
+        document.getElementById('regPasswordConfirmError').textContent = 'Passwords do not match';
+        return;
+    }
+
+    setLoading(btn, true);
+    try {
+        const res = await fetch(`${API}/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, full_name: name, role: selectedRole, phone })
+        });
+        const body = await res.json();
+
+        if (!res.ok) {
+            if (body.errors) {
+                body.errors.forEach(err => {
+                    const idMap = { 'email': 'regEmail', 'password': 'regPassword', 'full_name': 'regName' };
+                    const inputId = idMap[err.field] || ('reg' + err.field.charAt(0).toUpperCase() + err.field.slice(1));
+                    const el = document.getElementById(inputId);
+                    if (el) { el.classList.add('error'); el.nextElementSibling.textContent = err.message; }
+                });
+            } else {
+                showToast(body.detail || 'Registration failed', 'error', 'Registration Error');
+            }
+            return;
+        }
+
+        const roleLabel = body.role.charAt(0).toUpperCase() + body.role.slice(1);
+        showToast(`Account created successfully! You can now log in as ${roleLabel}.`, 'success', 'Welcome, ' + body.full_name);
+
+        document.getElementById('successTitle').textContent = 'Account Created!';
+        document.getElementById('successMessage').textContent = `Welcome, ${body.full_name}! Your ${roleLabel.toLowerCase()} account is ready. Sign in to continue.`;
+        showView('success');
+    } catch (err) {
+        showToast('Could not reach the server. Please try again.', 'error', 'Network Error');
+    } finally {
+        setLoading(btn, false);
+    }
+}
+
+/* ============================================================
+   PASSWORD RESET — REQUEST
+   ============================================================ */
+async function handleResetRequest(e) {
+    e.preventDefault();
+    document.querySelectorAll('#resetView input').forEach(i => i.classList.remove('error'));
+    document.querySelectorAll('#resetView .error-text').forEach(e => e.textContent = '');
+
+    const btn = document.getElementById('resetBtn');
+    const email = document.getElementById('resetEmail').value;
+
+    setLoading(btn, true);
+    try {
+        const res = await fetch(`${API}/auth/password-reset`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+        const body = await res.json();
+
+        if (!res.ok) {
+            showToast(body.detail || 'Failed to generate reset token', 'error', 'Reset Error');
+            return;
+        }
+
+        resetToken = body.reset_token;
+        showToast('Reset token generated. Check below.', 'success', 'Token Ready');
+
+        document.getElementById('successTitle').textContent = 'Reset Token Generated';
+        document.getElementById('successMessage').innerHTML = `Use this token to reset your password:<br><div class="token-display">${resetToken}</div>`;
+        showView('success');
+
+        setTimeout(() => {
+            if (resetToken) {
+                document.getElementById('resetToken').value = resetToken;
+                showView('resetConfirm');
+            }
+        }, 3500);
+    } catch (err) {
+        showToast('Could not reach the server. Please try again.', 'error', 'Network Error');
+    } finally {
+        setLoading(btn, false);
+    }
+}
+
+/* ============================================================
+   PASSWORD RESET — CONFIRM
+   ============================================================ */
+async function handleResetConfirm(e) {
+    e.preventDefault();
+    document.querySelectorAll('#resetConfirmView input').forEach(i => i.classList.remove('error'));
+    document.querySelectorAll('#resetConfirmView .error-text').forEach(e => e.textContent = '');
+
+    const btn = document.getElementById('resetConfirmBtn');
+    const token = document.getElementById('resetToken').value;
+    const newPassword = document.getElementById('newPassword').value;
+    const confirm = document.getElementById('newPasswordConfirm').value;
+
+    if (newPassword !== confirm) {
+        document.getElementById('newPasswordConfirm').classList.add('error');
+        document.getElementById('newPasswordConfirmError').textContent = 'Passwords do not match';
+        return;
+    }
+
+    setLoading(btn, true);
+    try {
+        const res = await fetch(`${API}/auth/password-reset/confirm`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, new_password: newPassword })
+        });
+        const body = await res.json();
+
+        if (!res.ok) {
+            showToast(body.detail || 'Failed to reset password', 'error', 'Reset Error');
+            return;
+        }
+
+        showToast('Your password has been changed successfully.', 'success', 'Password Reset');
+
+        document.getElementById('successTitle').textContent = 'Password Reset!';
+        document.getElementById('successMessage').textContent = 'Your password has been changed. You can now sign in with your new password.';
+        showView('success');
+    } catch (err) {
+        showToast('Could not reach the server. Please try again.', 'error', 'Network Error');
+    } finally {
+        setLoading(btn, false);
+    }
+}
+
+/* ============================================================
+   LOGOUT
+   ============================================================ */
+function logout() {
+    localStorage.clear();
+    showToast('You have been logged out.', 'info', 'Logged Out');
+    setTimeout(() => { window.location.href = '/'; }, 600);
+}
+
+/* ============================================================
+   SESSION CHECK ON LOAD
+   ============================================================ */
+(function() {
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    if (token && role) {
+        document.getElementById('userBar').classList.add('visible');
+        document.getElementById('userName').textContent = localStorage.getItem('userName') || 'User';
+        const initials = (localStorage.getItem('userName') || 'U').charAt(0).toUpperCase();
+        document.getElementById('userAvatar').textContent = initials;
+        document.getElementById('dashboardLink').href = role === 'staff' ? '/staff/dashboard' : '/applicants/dashboard';
+    }
+})();
+</script>
+</body>
+</html>

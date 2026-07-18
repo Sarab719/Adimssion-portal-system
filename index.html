@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Registration — University Admissions</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 50%, #e4e9f2 100%);
+            color: #1d1d1f;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 60px 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ---- Toast Container ---- */
+        #toastContainer {
+            position: fixed; top: 20px; right: 20px; z-index: 9999;
+            display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+        }
+        .toast {
+            display: flex; align-items: flex-start; gap: 12px;
+            background: rgba(255,255,255,0.92);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.6);
+            border-radius: 14px; padding: 14px 18px; width: 360px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04);
+            transform: translateX(120%); opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.16,1,0.3,1), opacity 0.3s ease;
+            pointer-events: auto;
+        }
+        .toast.show { transform: translateX(0); opacity: 1; }
+        .toast.hiding { transform: translateX(120%); opacity: 0; }
+        .toast-icon {
+            width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; margin-top: 2px;
+        }
+        .toast.success .toast-icon { background: #e8f7e9; }
+        .toast.success .toast-icon svg { stroke: #34a853; }
+        .toast.error .toast-icon { background: #fde8e8; }
+        .toast.error .toast-icon svg { stroke: #ea4335; }
+        .toast.info .toast-icon { background: #e8f0fe; }
+        .toast.info .toast-icon svg { stroke: #1a73e8; }
+        .toast.warning .toast-icon { background: #fef3c7; }
+        .toast.warning .toast-icon svg { stroke: #d97706; }
+        .toast-body { flex: 1; }
+        .toast-title { font-size: 0.85rem; font-weight: 600; color: #1d1d1f; margin-bottom: 2px; }
+        .toast-message { font-size: 0.8rem; color: #6b7280; line-height: 1.4; }
+        .toast-close { background: none; border: none; cursor: pointer; padding: 2px; color: #9ca3af; flex-shrink: 0; }
+        .toast-close:hover { color: #6b7280; }
+
+        /* ---- Card ---- */
+        .card {
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 20px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.03);
+            border: 1px solid rgba(255,255,255,0.5);
+            max-width: 640px;
+            width: 100%;
+            padding: 44px 40px 40px;
+        }
+
+        /* ---- Header ---- */
+        .page-header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        .page-header .icon-wrap {
+            width: 48px; height: 48px; margin: 0 auto 14px;
+            background: linear-gradient(135deg, #0071e3, #005bb5);
+            border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 12px rgba(0,113,227,0.3);
+        }
+        .page-header h1 {
+            font-size: 1.55rem; font-weight: 700; letter-spacing: -0.02em;
+            color: #1d1d1f; margin-bottom: 4px;
+        }
+        .page-header p { font-size: 0.9rem; color: #6b7280; }
+
+        /* ---- Step Indicator ---- */
+        .steps {
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 12px; gap: 0;
+        }
+        .step-dot {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.85rem; font-weight: 600;
+            border: 2px solid #d1d5db; color: #9ca3af; background: #fff;
+            transition: all 0.35s cubic-bezier(0.16,1,0.3,1);
+            flex-shrink: 0;
+        }
+        .step-dot.completed {
+            background: linear-gradient(135deg, #0071e3, #005bb5);
+            border-color: transparent; color: #fff;
+            box-shadow: 0 2px 8px rgba(0,113,227,0.3);
+        }
+        .step-dot.active {
+            border-color: #0071e3; color: #0071e3; font-weight: 700;
+            background: #e8f2ff;
+            transform: scale(1.1);
+        }
+        .step-connector {
+            width: 52px; height: 2.5px; background: #d1d5db; flex-shrink: 0;
+            transition: background 0.35s ease;
+        }
+        .step-connector.completed { background: #0071e3; }
+
+        .step-labels {
+            display: flex; justify-content: space-between;
+            margin-bottom: 32px; padding: 0 4px;
+        }
+        .step-label {
+            font-size: 0.72rem; color: #9ca3af; text-align: center;
+            width: 40px; font-weight: 500; transition: color 0.3s;
+        }
+        .step-label.active { color: #0071e3; font-weight: 600; }
+        .step-label.completed { color: #0071e3; }
+
+        /* ---- Step Content ---- */
+        .step-content { display: none; opacity: 0; }
+        .step-content.active { display: block; opacity: 1; }
+        .step-content.animate-in { animation: fadeSlideUp 0.3s cubic-bezier(0.16,1,0.3,1) forwards; }
+
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .step-title {
+            font-size: 1.2rem; font-weight: 600; color: #1d1d1f;
+            margin-bottom: 24px; letter-spacing: -0.01em;
+        }
+
+        /* ---- Form Fields ---- */
+        .field-group { margin-bottom: 20px; }
+        .field-group label {
+            display: block; font-size: 0.83rem; font-weight: 500;
+            color: #374151; margin-bottom: 7px; letter-spacing: 0.01em;
+        }
+        .field-group input,
+        .field-group select {
+            width: 100%; padding: 12px 14px;
+            border: 1px solid #e5e7eb; border-radius: 12px;
+            font-size: 0.92rem; color: #1d1d1f; outline: none;
+            transition: all 0.2s cubic-bezier(0.16,1,0.3,1);
+            background: #fff; font-family: inherit;
+        }
+        .field-group input::placeholder,
+        .field-group select::placeholder { color: #b0b5bd; }
+        .field-group input:focus,
+        .field-group select:focus {
+            border-color: #0071e3;
+            box-shadow: 0 0 0 3.5px rgba(0,113,227,0.1);
+        }
+        .field-group input.error,
+        .field-group select.error {
+            border-color: #ea4335;
+            box-shadow: 0 0 0 3.5px rgba(234,67,53,0.08);
+        }
+        .field-group .error-text {
+            font-size: 0.78rem; color: #ea4335; margin-top: 5px; min-height: 16px;
+        }
+
+        /* ---- Buttons ---- */
+        .button-row {
+            display: flex; justify-content: space-between; margin-top: 32px; gap: 12px;
+        }
+        .btn {
+            padding: 12px 28px; border-radius: 12px; font-size: 0.92rem;
+            font-weight: 600; cursor: pointer; border: none;
+            transition: all 0.2s cubic-bezier(0.16,1,0.3,1);
+            font-family: inherit;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #0071e3, #005bb5);
+            color: #fff; box-shadow: 0 2px 8px rgba(0,113,227,0.25);
+        }
+        .btn-primary:hover {
+            box-shadow: 0 4px 16px rgba(0,113,227,0.35);
+            transform: translateY(-1px);
+        }
+        .btn-primary:active { transform: translateY(0); box-shadow: 0 1px 4px rgba(0,113,227,0.2); }
+        .btn-primary:disabled {
+            background: #c7d2e0; box-shadow: none; cursor: not-allowed; transform: none;
+        }
+        .btn-secondary {
+            background: #f5f5f7; color: #374151;
+            border: 1px solid #e5e7eb;
+        }
+        .btn-secondary:hover { background: #ebebeb; border-color: #d1d5db; }
+        .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn.loading { pointer-events: none; opacity: 0.75; }
+        .btn.loading::after {
+            content: ''; display: inline-block;
+            width: 15px; height: 15px;
+            border: 2.5px solid rgba(255,255,255,0.3); border-top-color: #fff;
+            border-radius: 50%; animation: spin 0.6s linear infinite;
+            margin-left: 8px; vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ---- Review Step ---- */
+        .review-section { margin-bottom: 22px; }
+        .review-section h3 {
+            font-size: 0.78rem; font-weight: 600; color: #0071e3;
+            text-transform: uppercase; letter-spacing: 0.06em;
+            margin-bottom: 10px; padding-bottom: 8px;
+            border-bottom: 1px solid #f0f0f2;
+        }
+        .review-row {
+            display: flex; justify-content: space-between;
+            padding: 8px 0; font-size: 0.9rem;
+        }
+        .review-row .label { color: #6b7280; }
+        .review-row .value { font-weight: 500; color: #1d1d1f; }
+
+        /* ---- Success View ---- */
+        .success-icon-wrap {
+            width: 80px; height: 80px; margin: 0 auto 20px;
+            background: linear-gradient(135deg, #e8f7e9, #d4edda);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 20px rgba(52,168,83,0.2);
+        }
+        .success-view { text-align: center; padding: 20px 0; }
+        .success-view h2 {
+            font-size: 1.4rem; font-weight: 700; margin-bottom: 8px;
+            letter-spacing: -0.02em; color: #1d1d1f;
+        }
+        .success-view p { color: #6b7280; font-size: 0.92rem; margin-bottom: 6px; }
+        .reg-id {
+            font-family: 'SF Mono', 'Menlo', 'Monaco', monospace;
+            background: #f5f5f7; padding: 8px 16px; border-radius: 10px;
+            font-size: 0.85rem; color: #374151; display: inline-block; margin-top: 10px;
+            border: 1px solid #e5e7eb;
+        }
+
+        /* ---- Responsive ---- */
+        @media (max-width: 500px) {
+            .card { padding: 32px 20px 28px; border-radius: 16px; }
+            .page-header h1 { font-size: 1.3rem; }
+            .step-connector { width: 32px; }
+            #toastContainer { right: 12px; left: 12px; }
+            .toast { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Toast Container -->
+<div id="toastContainer"></div>
+
+<div class="card">
+    <!-- Header -->
+    <div class="page-header">
+        <div class="icon-wrap">
+            <svg width="24" height="24" fill="none" stroke="#fff" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+        </div>
+        <h1>Student Registration</h1>
+        <p>Complete the steps below to submit your application</p>
+    </div>
+
+    <!-- Step Indicator -->
+    <div class="steps" id="stepIndicator">
+        <div class="step-dot active" data-step="1">1</div>
+        <div class="step-connector" data-after="1"></div>
+        <div class="step-dot" data-step="2">2</div>
+        <div class="step-connector" data-after="2"></div>
+        <div class="step-dot" data-step="3">3</div>
+        <div class="step-connector" data-after="3"></div>
+        <div class="step-dot" data-step="4">4</div>
+    </div>
+
+    <div class="step-labels" id="stepLabels">
+        <span class="step-label active" data-step="1">Personal</span>
+        <span class="step-label" data-step="2">Academic</span>
+        <span class="step-label" data-step="3">Program</span>
+        <span class="step-label" data-step="4">Submit</span>
+    </div>
+
+    <!-- Step 1: Personal Info -->
+    <div class="step-content active" id="step1">
+        <div class="step-title">Personal Information</div>
+        <div class="field-group">
+            <label for="fullName">Full Name</label>
+            <input type="text" id="fullName" placeholder="e.g. Ahmed Khan">
+            <div class="error-text" id="fullNameError"></div>
+        </div>
+        <div class="field-group">
+            <label for="cnic">CNIC / Passport Number</label>
+            <input type="text" id="cnic" placeholder="e.g. 4210112345678" maxlength="13">
+            <div class="error-text" id="cnicError"></div>
+        </div>
+        <div class="field-group">
+            <label for="dob">Date of Birth</label>
+            <input type="date" id="dob">
+            <div class="error-text" id="dobError"></div>
+        </div>
+        <div class="field-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" placeholder="e.g. ahmed@example.com">
+            <div class="error-text" id="emailError"></div>
+        </div>
+        <div class="field-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" placeholder="e.g. 03001234567">
+            <div class="error-text" id="phoneError"></div>
+        </div>
+        <div class="button-row">
+            <button class="btn btn-secondary" disabled>Back</button>
+            <button class="btn btn-primary" id="next1" disabled>Next</button>
+        </div>
+    </div>
+
+    <!-- Step 2: Academic Background -->
+    <div class="step-content" id="step2">
+        <div class="step-title">Academic Background</div>
+        <div class="field-group">
+            <label for="institution">Previous Institution</label>
+            <input type="text" id="institution" placeholder="e.g. Government College">
+            <div class="error-text" id="institutionError"></div>
+        </div>
+        <div class="field-group">
+            <label for="qualification">Last Qualification</label>
+            <select id="qualification">
+                <option value="">— Select —</option>
+                <option value="SSC">SSC</option>
+                <option value="HSSC">HSSC</option>
+                <option value="O-Levels">O-Levels</option>
+                <option value="A-Levels">A-Levels</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="High School">High School</option>
+                <option value="Matric">Matric</option>
+                <option value="FSc">FSc</option>
+                <option value="ICS">ICS</option>
+                <option value="FA">FA</option>
+                <option value="Other">Other</option>
+            </select>
+            <div class="error-text" id="qualificationError"></div>
+        </div>
+        <div class="field-group">
+            <label for="grade">Grade / Percentage</label>
+            <input type="text" id="grade" placeholder="e.g. 85.5">
+            <div class="error-text" id="gradeError"></div>
+        </div>
+        <div class="button-row">
+            <button class="btn btn-secondary" id="back2">Back</button>
+            <button class="btn btn-primary" id="next2" disabled>Next</button>
+        </div>
+    </div>
+
+    <!-- Step 3: Program Selection -->
+    <div class="step-content" id="step3">
+        <div class="step-title">Program Selection</div>
+        <div class="field-group">
+            <label for="department">Department</label>
+            <select id="department">
+                <option value="">— Select Department —</option>
+                <option value="Computer Science">Computer Science</option>
+                <option value="Software Engineering">Software Engineering</option>
+                <option value="Information Technology">Information Technology</option>
+                <option value="Electrical Engineering">Electrical Engineering</option>
+                <option value="Mechanical Engineering">Mechanical Engineering</option>
+                <option value="Civil Engineering">Civil Engineering</option>
+                <option value="Biomedical Engineering">Biomedical Engineering</option>
+                <option value="Chemical Engineering">Chemical Engineering</option>
+                <option value="Business Administration">Business Administration</option>
+                <option value="Accounting">Accounting</option>
+                <option value="Finance">Finance</option>
+                <option value="Psychology">Psychology</option>
+                <option value="Sociology">Sociology</option>
+                <option value="English">English</option>
+                <option value="Mathematics">Mathematics</option>
+                <option value="Physics">Physics</option>
+                <option value="Biology">Biology</option>
+                <option value="Chemistry">Chemistry</option>
+                <option value="Pharmacy">Pharmacy</option>
+                <option value="Medicine">Medicine</option>
+            </select>
+            <div class="error-text" id="departmentError"></div>
+        </div>
+        <div class="field-group">
+            <label for="program">Program</label>
+            <select id="program">
+                <option value="">— Select Program —</option>
+                <option value="BS">BS</option>
+                <option value="BSc">BSc</option>
+                <option value="BE">BE</option>
+                <option value="BA">BA</option>
+                <option value="BBA">BBA</option>
+                <option value="BPharm">BPharm</option>
+                <option value="MBBS">MBBS</option>
+            </select>
+            <div class="error-text" id="programError"></div>
+        </div>
+        <div class="field-group">
+            <label for="session">Intake Session</label>
+            <select id="session">
+                <option value="">— Select Session —</option>
+                <option value="Fall 2026">Fall 2026</option>
+                <option value="Spring 2027">Spring 2027</option>
+                <option value="Fall 2027">Fall 2027</option>
+                <option value="Spring 2028">Spring 2028</option>
+            </select>
+            <div class="error-text" id="sessionError"></div>
+        </div>
+        <div class="button-row">
+            <button class="btn btn-secondary" id="back3">Back</button>
+            <button class="btn btn-primary" id="next3" disabled>Next</button>
+        </div>
+    </div>
+
+    <!-- Step 4: Review & Submit -->
+    <div class="step-content" id="step4">
+        <div class="step-title">Review & Submit</div>
+        <div id="reviewContent"></div>
+        <div class="button-row">
+            <button class="btn btn-secondary" id="back4">Back</button>
+            <button class="btn btn-primary" id="submitBtn">Submit Application</button>
+        </div>
+    </div>
+
+    <!-- Success View -->
+    <div class="step-content" id="successView">
+        <div class="success-view">
+            <div class="success-icon-wrap">
+                <svg width="36" height="36" fill="none" stroke="#34a853" stroke-width="2.5" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
+            </div>
+            <h2>Registration Submitted!</h2>
+            <p>Your application has been received successfully.</p>
+            <p>Your Registration ID:</p>
+            <span class="reg-id" id="successId"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let registrationId = null;
+
+/* ---- Toast ---- */
+function showToast(message, type = 'info', title = '') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    const icons = {
+        success: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
+        error: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+        info: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>',
+        warning: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+    };
+    toast.innerHTML = `
+        <div class="toast-icon">${icons[type]}</div>
+        <div class="toast-body"><div class="toast-title">${title}</div><div class="toast-message">${message}</div></div>
+        <button class="toast-close" onclick="this.parentElement.remove()"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    `;
+    container.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('show'));
+    const autoDismiss = type === 'error' ? 5000 : type === 'warning' ? 4000 : 3000;
+    setTimeout(() => {
+        if (toast.parentElement) { toast.classList.add('hiding'); setTimeout(() => toast.remove(), 400); }
+    }, autoDismiss);
+}
+
+/* ---- Step Indicator ---- */
+function setStepIndicator(step) {
+    document.querySelectorAll('.step-dot').forEach(dot => {
+        const s = parseInt(dot.dataset.step);
+        dot.classList.remove('active', 'completed');
+        if (s < step) dot.classList.add('completed');
+        else if (s === step) dot.classList.add('active');
+    });
+    document.querySelectorAll('.step-connector').forEach(conn => {
+        const after = parseInt(conn.dataset.after);
+        conn.classList.toggle('completed', after < step);
+    });
+    document.querySelectorAll('.step-label').forEach(lbl => {
+        const s = parseInt(lbl.dataset.step);
+        lbl.classList.remove('active', 'completed');
+        if (s < step) lbl.classList.add('completed');
+        else if (s === step) lbl.classList.add('active');
+    });
+}
+
+/* ---- Switch Step ---- */
+function showStep(step) {
+    document.querySelectorAll('.step-content').forEach(el => {
+        el.classList.remove('active');
+        el.classList.remove('animate-in');
+    });
+    const target = document.getElementById('step' + step);
+    target.classList.add('active');
+    requestAnimationFrame(() => target.classList.add('animate-in'));
+    setStepIndicator(step);
+}
+
+/* ---- Field Errors ---- */
+function setFieldError(fieldId, message) {
+    const input = document.getElementById(fieldId);
+    const errEl = document.getElementById(fieldId + 'Error');
+    if (message) {
+        input.classList.add('error');
+        errEl.textContent = message;
+    } else {
+        input.classList.remove('error');
+        errEl.textContent = '';
+    }
+}
+
+function clearAllFieldErrors(step) {
+    document.querySelectorAll('#step' + step + ' input, #step' + step + ' select').forEach(el => {
+        el.classList.remove('error');
+    });
+    document.querySelectorAll('#step' + step + ' .error-text').forEach(el => {
+        el.textContent = '';
+    });
+}
+
+/* ---- Loading ---- */
+function setLoading(btn, loading) {
+    btn.classList.toggle('loading', loading);
+}
+
+/* ---- Server Errors ---- */
+function applyServerErrors(errors) {
+    if (!Array.isArray(errors)) return;
+    errors.forEach(e => {
+        const idMap = {
+            'full_name': 'fullName', 'cnic': 'cnic', 'date_of_birth': 'dob',
+            'email': 'email', 'phone': 'phone',
+            'previous_institution': 'institution', 'last_qualification': 'qualification',
+            'grade_percentage': 'grade',
+            'department': 'department', 'program': 'program', 'intake_session': 'session'
+        };
+        const inputId = idMap[e.field] || e.field;
+        setFieldError(inputId, e.message);
+    });
+}
+
+/* ---- Review ---- */
+function populateReview(data) {
+    const sections = [
+        { title: 'Personal Information', fields: [
+            ['Full Name', data.full_name], ['CNIC', data.cnic],
+            ['Date of Birth', data.date_of_birth], ['Email', data.email], ['Phone', data.phone]
+        ]},
+        { title: 'Academic Background', fields: [
+            ['Institution', data.previous_institution], ['Qualification', data.last_qualification],
+            ['Grade (%)', data.grade_percentage]
+        ]},
+        { title: 'Program Selection', fields: [
+            ['Department', data.department], ['Program', data.program],
+            ['Intake Session', data.intake_session]
+        ]}
+    ];
+    let html = '';
+    sections.forEach(sec => {
+        html += `<div class="review-section"><h3>${sec.title}</h3>`;
+        sec.fields.forEach(([label, value]) => {
+            html += `<div class="review-row"><span class="label">${label}</span><span class="value">${value || '—'}</span></div>`;
+        });
+        html += '</div>';
+    });
+    document.getElementById('reviewContent').innerHTML = html;
+}
+
+/* ---- API Helpers ---- */
+async function apiStart() {
+    const res = await fetch(`${API}/registration/start`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed to start registration');
+    return await res.json();
+}
+
+async function apiUpdate(step, data) {
+    const endpoints = { 1: 'personal', 2: 'academic', 3: 'program' };
+    const res = await fetch(`${API}/registration/${registrationId}/${endpoints[step]}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+        const body = await res.json();
+        if (body.errors) throw body;
+        throw { detail: body.detail || 'Server error' };
+    }
+    return await res.json();
+}
+
+async function apiGet() {
+    const res = await fetch(`${API}/registration/${registrationId}`);
+    if (!res.ok) throw new Error('Failed to get registration');
+    return await res.json();
+}
+
+async function apiSubmit() {
+    const res = await fetch(`${API}/registration/${registrationId}/submit`, { method: 'POST' });
+    if (!res.ok) {
+        const body = await res.json();
+        if (body.errors) throw body;
+        throw { detail: body.detail || 'Server error' };
+    }
+    return await res.json();
+}
+
+/* ---- Field Readiness ---- */
+function step1Ready() {
+    return document.getElementById('fullName').value.trim() &&
+           document.getElementById('cnic').value.trim() &&
+           document.getElementById('dob').value &&
+           document.getElementById('email').value.trim() &&
+           document.getElementById('phone').value.trim();
+}
+function step2Ready() {
+    return document.getElementById('institution').value.trim() &&
+           document.getElementById('qualification').value &&
+           document.getElementById('grade').value.trim();
+}
+function step3Ready() {
+    return document.getElementById('department').value &&
+           document.getElementById('program').value &&
+           document.getElementById('session').value;
+}
+
+/* ---- Input Listeners ---- */
+['fullName','cnic','dob','email','phone'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+        document.getElementById('next1').disabled = !step1Ready();
+    });
+});
+['institution'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+        document.getElementById('next2').disabled = !step2Ready();
+    });
+});
+['qualification','grade'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+        document.getElementById('next2').disabled = !step2Ready();
+    });
+});
+['department','program','session'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+        document.getElementById('next3').disabled = !step3Ready();
+    });
+});
+
+/* ---- Navigation Handlers ---- */
+document.getElementById('next1').addEventListener('click', async () => {
+    const btn = document.getElementById('next1');
+    clearAllFieldErrors(1);
+    const data = {
+        full_name: document.getElementById('fullName').value,
+        cnic: document.getElementById('cnic').value,
+        date_of_birth: document.getElementById('dob').value,
+        email: document.getElementById('email').value,
+        phone: document.getElementById('phone').value,
+    };
+    setLoading(btn, true);
+    try {
+        await apiUpdate(1, data);
+        showToast('Personal information saved.', 'success', 'Step 1 Complete');
+        showStep(2);
+    } catch (err) {
+        if (err.errors) {
+            applyServerErrors(err.errors);
+            showToast(err.errors[0]?.message || 'Validation error', 'error', 'Invalid Fields');
+        } else {
+            showToast(err.detail || 'An error occurred', 'error', 'Error');
+        }
+    } finally {
+        setLoading(btn, false);
+    }
+});
+
+document.getElementById('next2').addEventListener('click', async () => {
+    const btn = document.getElementById('next2');
+    clearAllFieldErrors(2);
+    const data = {
+        previous_institution: document.getElementById('institution').value,
+        last_qualification: document.getElementById('qualification').value,
+        grade_percentage: document.getElementById('grade').value,
+    };
+    setLoading(btn, true);
+    try {
+        await apiUpdate(2, data);
+        showToast('Academic details saved.', 'success', 'Step 2 Complete');
+        showStep(3);
+    } catch (err) {
+        if (err.errors) {
+            applyServerErrors(err.errors);
+            showToast(err.errors[0]?.message || 'Validation error', 'error', 'Invalid Fields');
+        } else {
+            showToast(err.detail || 'An error occurred', 'error', 'Error');
+        }
+    } finally {
+        setLoading(btn, false);
+    }
+});
+
+document.getElementById('next3').addEventListener('click', async () => {
+    const btn = document.getElementById('next3');
+    clearAllFieldErrors(3);
+    const data = {
+        department: document.getElementById('department').value,
+        program: document.getElementById('program').value,
+        intake_session: document.getElementById('session').value,
+    };
+    setLoading(btn, true);
+    try {
+        await apiUpdate(3, data);
+        showToast('Program selection saved.', 'success', 'Step 3 Complete');
+        const reg = await apiGet();
+        populateReview(reg);
+        showStep(4);
+    } catch (err) {
+        if (err.errors) {
+            applyServerErrors(err.errors);
+            showToast(err.errors[0]?.message || 'Validation error', 'error', 'Invalid Fields');
+        } else {
+            showToast(err.detail || 'An error occurred', 'error', 'Error');
+        }
+    } finally {
+        setLoading(btn, false);
+    }
+});
+
+document.getElementById('back2').addEventListener('click', () => showStep(1));
+document.getElementById('back3').addEventListener('click', () => showStep(2));
+document.getElementById('back4').addEventListener('click', () => showStep(3));
+
+/* ---- Submit ---- */
+document.getElementById('submitBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('submitBtn');
+    setLoading(btn, true);
+    try {
+        const result = await apiSubmit();
+        document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
+        document.getElementById('successView').classList.add('active');
+        document.getElementById('successId').textContent = result.id;
+        document.getElementById('stepIndicator').style.display = 'none';
+        document.getElementById('stepLabels').style.display = 'none';
+        showToast('Your application has been submitted successfully!', 'success', 'Submitted');
+    } catch (err) {
+        if (err.errors) {
+            showToast(err.errors[0]?.message || 'Incomplete fields', 'error', 'Cannot Submit');
+        } else {
+            showToast(err.detail || 'An error occurred', 'error', 'Submission Error');
+        }
+    } finally {
+        setLoading(btn, false);
+    }
+});
+
+/* ---- Init ---- */
+(async () => {
+    try {
+        const result = await apiStart();
+        registrationId = result.registration_id;
+        showToast('Registration started. Fill in the details below.', 'info', 'New Application');
+    } catch {
+        showToast('Failed to initialize registration. Please refresh.', 'error', 'Error');
+    }
+})();
+</script>
+</body>
+</html>

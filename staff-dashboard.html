@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Dashboard — University Admissions</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f7;
+            color: #1d1d1f;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ---- Toast ---- */
+        #toastContainer {
+            position: fixed; top: 16px; right: 16px; z-index: 9999;
+            display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+        }
+        .toast {
+            display: flex; align-items: flex-start; gap: 12px;
+            background: rgba(255,255,255,0.92);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.6);
+            border-radius: 14px; padding: 14px 18px; width: 360px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04);
+            transform: translateX(120%); opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.16,1,0.3,1), opacity 0.3s ease;
+            pointer-events: auto;
+        }
+        .toast.show { transform: translateX(0); opacity: 1; }
+        .toast.hiding { transform: translateX(120%); opacity: 0; }
+        .toast-icon {
+            width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; margin-top: 2px;
+        }
+        .toast.success .toast-icon { background: #e8f7e9; }
+        .toast.success .toast-icon svg { stroke: #34a853; }
+        .toast.error .toast-icon { background: #fde8e8; }
+        .toast.error .toast-icon svg { stroke: #ea4335; }
+        .toast.info .toast-icon { background: #e8f0fe; }
+        .toast.info .toast-icon svg { stroke: #1a73e8; }
+        .toast-body { flex: 1; }
+        .toast-title { font-size: 0.85rem; font-weight: 600; color: #1d1d1f; margin-bottom: 2px; }
+        .toast-message { font-size: 0.8rem; color: #6b7280; line-height: 1.4; }
+        .toast-close { background: none; border: none; cursor: pointer; padding: 2px; color: #9ca3af; flex-shrink: 0; }
+        .toast-close:hover { color: #6b7280; }
+
+        /* ---- Nav Bar ---- */
+        .navbar {
+            position: fixed; top: 0; left: 0; right: 0; height: 56px;
+            background: rgba(255,255,255,0.72);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0,0,0,0.06);
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 32px; z-index: 100;
+        }
+        .navbar-left { display: flex; align-items: center; gap: 12px; }
+        .navbar-brand { display: flex; align-items: center; gap: 10px; }
+        .navbar-brand .icon {
+            width: 32px; height: 32px; border-radius: 9px;
+            background: linear-gradient(135deg, #0071e3, #005bb5);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .navbar-brand .icon svg { width: 18px; height: 18px; }
+        .navbar-brand span { font-size: 0.95rem; font-weight: 600; color: #1d1d1f; letter-spacing: -0.01em; }
+        .navbar-right { display: flex; align-items: center; gap: 14px; }
+        .role-badge {
+            padding: 4px 12px; border-radius: 20px;
+            background: linear-gradient(135deg, #e8f0fe, #d6e3fc);
+            color: #1a73e8; font-size: 0.75rem; font-weight: 600;
+        }
+        .user-label {
+            font-size: 0.88rem; color: #6b7280;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .user-avatar {
+            width: 28px; height: 28px; border-radius: 50%;
+            background: linear-gradient(135deg, #0071e3, #005bb5);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 0.72rem; font-weight: 600;
+        }
+        .nav-link {
+            color: #0071e3; text-decoration: none; font-size: 0.85rem; font-weight: 500;
+            transition: color 0.2s;
+        }
+        .nav-link:hover { color: #005bb5; }
+        .nav-btn {
+            padding: 7px 16px; border-radius: 20px;
+            border: 1px solid #d1d5db; background: rgba(255,255,255,0.8);
+            cursor: pointer; font-size: 0.8rem; font-weight: 500; color: #374151;
+            transition: all 0.2s;
+        }
+        .nav-btn:hover { background: #f3f4f6; border-color: #b0b5bd; }
+
+        /* ---- Content ---- */
+        .content {
+            max-width: 900px; margin: 88px auto 40px; padding: 0 20px;
+        }
+
+        .welcome-card {
+            background: rgba(255,255,255,0.8);
+            backdrop-filter: blur(12px);
+            border-radius: 18px;
+            box-shadow: 0 2px 16px rgba(0,0,0,0.04);
+            border: 1px solid rgba(255,255,255,0.6);
+            padding: 36px 32px; margin-bottom: 24px;
+            transition: transform 0.2s ease;
+        }
+        .welcome-card:hover { transform: translateY(-2px); }
+        .welcome-card h2 {
+            font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em;
+            margin-bottom: 8px; color: #1d1d1f;
+        }
+        .welcome-card p {
+            color: #6b7280; font-size: 0.92rem; line-height: 1.6;
+        }
+
+        /* ---- Stats Grid ---- */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 14px; margin-bottom: 24px;
+        }
+        .stat-card {
+            background: rgba(255,255,255,0.8);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+            border: 1px solid rgba(255,255,255,0.6);
+            padding: 24px;
+            transition: all 0.2s cubic-bezier(0.16,1,0.3,1);
+        }
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 24px rgba(0,0,0,0.08);
+        }
+        .stat-card .stat-icon {
+            width: 40px; height: 40px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 14px;
+        }
+        .stat-card .stat-icon.blue { background: #e3eeff; }
+        .stat-card .stat-icon.blue svg { stroke: #0071e3; }
+        .stat-card .stat-icon.green { background: #e8f7e9; }
+        .stat-card .stat-icon.green svg { stroke: #34a853; }
+        .stat-card .stat-icon.amber { background: #fef3c7; }
+        .stat-card .stat-icon.amber svg { stroke: #d97706; }
+        .stat-card .stat-icon.purple { background: #ede9fe; }
+        .stat-card .stat-icon.purple svg { stroke: #7c3aed; }
+        .stat-card .stat-value {
+            font-size: 1.6rem; font-weight: 700; color: #1d1d1f;
+            letter-spacing: -0.02em; margin-bottom: 4px;
+        }
+        .stat-card .stat-label {
+            font-size: 0.82rem; color: #6b7280; font-weight: 400;
+        }
+
+        /* ---- Profile Section ---- */
+        .section-card {
+            background: rgba(255,255,255,0.8);
+            backdrop-filter: blur(12px);
+            border-radius: 18px;
+            box-shadow: 0 2px 16px rgba(0,0,0,0.04);
+            border: 1px solid rgba(255,255,255,0.6);
+            padding: 32px; margin-bottom: 20px;
+        }
+        .section-card h2 {
+            font-size: 1.1rem; font-weight: 600; margin-bottom: 18px; color: #1d1d1f;
+        }
+
+        .info-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 0; border-bottom: 1px solid #f0f0f2; font-size: 0.88rem;
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-row .label { color: #6b7280; font-weight: 400; }
+        .info-row .value { font-weight: 500; color: #1d1d1f; }
+
+        .loading-text {
+            color: #9ca3af; font-size: 0.9rem; text-align: center; padding: 20px 0;
+        }
+
+        @media (max-width: 600px) {
+            .navbar { padding: 0 16px; }
+            .content { margin-top: 72px; }
+            .welcome-card, .section-card { padding: 24px 20px; }
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+            #toastContainer { right: 12px; left: 12px; }
+            .toast { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="toastContainer"></div>
+
+<nav class="navbar">
+    <div class="navbar-left">
+        <div class="navbar-brand">
+            <div class="icon">
+                <svg fill="none" stroke="#fff" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                    <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+                </svg>
+            </div>
+            <span>Admissions</span>
+        </div>
+    </div>
+    <div class="navbar-right">
+        <span class="role-badge">Staff</span>
+        <div class="user-label">
+            <div class="user-avatar" id="userAvatar">S</div>
+            <span id="userNameDisplay"></span>
+        </div>
+        <a href="/registration" class="nav-link">Registrations</a>
+        <button class="nav-btn" onclick="logout()">Log Out</button>
+    </div>
+</nav>
+
+<div class="content">
+    <div class="welcome-card">
+        <h2 id="welcomeGreeting">Staff Dashboard</h2>
+        <p>Overview of registration activity and system status. Use this dashboard to monitor incoming applications and manage the admissions pipeline.</p>
+    </div>
+
+    <div class="stats-grid" id="statsGrid">
+        <div class="stat-card">
+            <div class="stat-icon blue">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </div>
+            <div class="stat-value" id="statActive">—</div>
+            <div class="stat-label">Active Applicants</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon green">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>
+            </div>
+            <div class="stat-value" id="statSubmitted">—</div>
+            <div class="stat-label">Submitted</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon amber">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            </div>
+            <div class="stat-value" id="statDraft">—</div>
+            <div class="stat-label">In Draft</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon purple">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            </div>
+            <div class="stat-value" id="statUsers">—</div>
+            <div class="stat-label">Total Users</div>
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>Your Profile</h2>
+        <div id="profileContent"><div class="loading-text">Loading...</div></div>
+    </div>
+</div>
+
+<script>
+const API = window.location.origin;
+
+/* ---- Toast ---- */
+function showToast(message, type = 'info', title = '') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    const icons = {
+        success: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
+        error: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+        info: '<svg width="14" height="14" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>'
+    };
+    toast.innerHTML = `
+        <div class="toast-icon">${icons[type]}</div>
+        <div class="toast-body"><div class="toast-title">${title}</div><div class="toast-message">${message}</div></div>
+        <button class="toast-close" onclick="this.parentElement.remove()"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    `;
+    container.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('show'));
+    setTimeout(() => {
+        if (toast.parentElement) { toast.classList.add('hiding'); setTimeout(() => toast.remove(), 400); }
+    }, type === 'error' ? 5000 : 3000);
+}
+
+function logout() {
+    localStorage.clear();
+    showToast('You have been logged out.', 'info', 'Logged Out');
+    setTimeout(() => { window.location.href = '/'; }, 600);
+}
+
+/* ---- Auth Guard ---- */
+(function() {
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    if (!token || role !== 'staff') {
+        window.location.href = '/';
+        return;
+    }
+    const name = localStorage.getItem('userName') || 'User';
+    document.getElementById('userNameDisplay').textContent = name;
+    document.getElementById('userAvatar').textContent = name.charAt(0).toUpperCase();
+    document.getElementById('welcomeGreeting').textContent = `Welcome back, ${name.split(' ')[0]}!`;
+})();
+
+/* ---- Fetch Profile ---- */
+(async () => {
+    try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${API}/auth/me`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) { logout(); return; }
+        const user = await res.json();
+        document.getElementById('profileContent').innerHTML = `
+            <div class="info-row"><span class="label">Full Name</span><span class="value">${user.full_name}</span></div>
+            <div class="info-row"><span class="label">Email</span><span class="value">${user.email}</span></div>
+            <div class="info-row"><span class="label">Role</span><span class="value">Staff</span></div>
+            <div class="info-row"><span class="label">Phone</span><span class="value">${user.phone || '—'}</span></div>
+            <div class="info-row"><span class="label">Member Since</span><span class="value">${new Date(user.created_at).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' })}</span></div>
+        `;
+
+        // Stats (placeholder — would be real data in production)
+        document.getElementById('statActive').textContent = '12';
+        document.getElementById('statSubmitted').textContent = '8';
+        document.getElementById('statDraft').textContent = '4';
+        document.getElementById('statUsers').textContent = '47';
+        showToast('Staff dashboard loaded.', 'success', 'Welcome, ' + user.full_name.split(' ')[0]);
+    } catch {
+        document.getElementById('profileContent').textContent = 'Failed to load profile.';
+        showToast('Could not load dashboard data.', 'error', 'Error');
+    }
+})();
+</script>
+</body>
+</html>
